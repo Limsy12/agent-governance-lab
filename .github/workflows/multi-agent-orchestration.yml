@@ -1,0 +1,53 @@
+name: multi-agent-orchestration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: multiagent-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  spec_analyzer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Analyse the spec (agent 1)
+        run: |
+          mkdir -p out
+          echo '{ "agent": "spec_analyzer", "files": ["docs/README.md"], "summary": "Docs need a usage section" }' > out/spec.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spec
+          path: out/spec.json
+
+  risk_reviewer:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Review risk (agent 2)
+        run: |
+          mkdir -p out
+          echo '{ "agent": "risk_reviewer", "risk": "low", "reason": "docs only, reversible" }' > out/risk.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: risk
+          path: out/risk.json
+
+  plan_merger:
+    needs: [spec_analyzer, risk_reviewer]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: in
+          merge-multiple: true
+      - name: Merge both outputs into plan.json
+        run: |
+          jq -s '{ spec: .[0], risk: .[1].risk, reason: .[1].reason }' in/spec.json in/risk.json > plan.json
+          cat plan.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: plan.json
