@@ -6,7 +6,7 @@ What problem is being solved?
 2.
 
 ## Risk level
-<!-- low | medium | high | critical -->
+Risk: <!-- low | medium | high | critical -->
 
 ## Evidence
 - CI run:

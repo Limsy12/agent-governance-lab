@@ -1,0 +1,50 @@
+name: PR Gates
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: PR must have a filled plan and a risk level
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          echo "$BODY" | grep -q '^## Plan' || { echo "::error::Missing '## Plan' section"; exit 1; }
+          echo "$BODY" | grep -Eq '^1\. *[^ ]' || { echo "::error::Plan step 1 is empty"; exit 1; }
+          printf '%s\n' "$BODY" | awk '
+            {
+              line = tolower($0)
+              if (line ~ /^risk: *(low|medium|high|critical)[[:space:]]*$/) valid = 1
+              if (line ~ /^## risk level[[:space:]]*$/) in_risk = 1
+              else if (line ~ /^## /) in_risk = 0
+              else if (in_risk && line ~ /^[[:space:]]*(low|medium|high|critical)[[:space:]]*$/) valid = 1
+            }
+            END { exit !valid }
+          ' || { echo "::error::Set 'Risk: low|medium|high|critical'"; exit 1; }
+          echo "Plan gate passed"
+
+  merge-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+      - name: Validate merge with main
+        run: |
+          git config user.email "ci@example.com"
+          git config user.name "ci"
+          git fetch origin main
+          git merge --no-commit --no-ff origin/main
+          echo "No conflicts with main"
