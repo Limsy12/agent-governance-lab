@@ -1,0 +1,57 @@
+name: agent-plan-apply
+
+on:
+  workflow_dispatch:
+    inputs:
+      risk:
+        description: "Risk level the agent assigned"
+        type: choice
+        options: [low, medium, high, critical]
+        default: low
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      risk: ${{ steps.read.outputs.risk }}
+    steps:
+      - name: Agent writes plan.json
+        run: |
+          mkdir -p out
+          echo '{ "task": "Update docs usage section", "risk": "${{ inputs.risk }}", "commit": "${{ github.sha }}" }' > out/plan.json
+          cat out/plan.json
+      - name: Validate plan.json
+        run: jq -e '.risk | test("^(low|medium|high|critical)$")' out/plan.json
+      - id: read
+        name: Read risk from plan.json
+        run: echo "risk=$(jq -r .risk out/plan.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: out/plan.json
+
+  apply_auto:
+    needs: plan
+    if: ${{ needs.plan.outputs.risk == 'low' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Low risk - applied automatically at ${{ github.sha }}"
+
+  apply_with_approval:
+    needs: plan
+    if: ${{ needs.plan.outputs.risk != 'low' }}
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: true
+    steps:
+      - name: Deploy the exact commit
+        env:
+          PROD_TOKEN: ${{ secrets.PROD_TOKEN }}
+        run: |
+          echo "Approved. Deploying commit ${{ github.sha }} (risk: ${{ needs.plan.outputs.risk }})"
+          if [ -n "$PROD_TOKEN" ]; then echo "Production secret is available (value hidden)"; fi
