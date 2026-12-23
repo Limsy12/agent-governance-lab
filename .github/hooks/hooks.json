@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "powershell": "./.github/hooks/block-dangerous.ps1",
+        "bash": "./.github/hooks/block-dangerous.sh",
+        "timeoutSec": 10
+      }
+    ]
+  }
+}
