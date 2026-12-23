@@ -1,7 +1,7 @@
 ---
 name: lead
 description: Orchestrator. Coordinates planner, implementer and reviewer.
-tools: ["read", "search"]
+tools: ["read", "search", "agent"]
 agents: [planner, implementer, reviewer]
 handoffs:
   - label: Plan
