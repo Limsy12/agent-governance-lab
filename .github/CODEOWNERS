@@ -1,0 +1,7 @@
+# Default owner for everything
+*                     @Limsy12
+
+# High-risk paths: "small diff, big consequence" (M6)
+/.github/workflows/   @Limsy12
+/infra/               @Limsy12
+/security/            @Limsy12
