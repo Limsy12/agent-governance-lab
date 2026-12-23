@@ -1,0 +1,28 @@
+name: Security Validation
+
+on:
+  workflow_run:
+    workflows: [CI Validation]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Scan for secret-like strings
+        run: |
+          if grep -rEn "(password|api[_-]?key|secret)\s*=\s*['\"][^'\"]+" --exclude-dir=.git . ; then
+            echo "::error::Possible secret committed"; exit 1
+          fi
+          echo "No obvious secrets found"
+
+      - name: Record what was validated
+        run: echo "Validated CI run ${{ github.event.workflow_run.html_url }} at ${{ github.event.workflow_run.head_sha }}"
