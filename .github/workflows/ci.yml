@@ -1,0 +1,69 @@
+name: CI Validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.check.outputs.result }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check every README has a heading
+        id: check
+        run: |
+          for f in $(find . -name README.md -not -path "./.git/*"); do
+            head -n 1 "$f" | grep -q '^# ' || { echo "Missing heading in $f"; exit 1; }
+          done
+          echo "result=pass" >> "$GITHUB_OUTPUT"
+
+      - name: Show run facts (github + vars contexts)
+        run: |
+          echo "Event:  ${{ github.event_name }}"
+          echo "Branch: ${{ github.ref }}"
+          echo "Actor:  ${{ github.actor }}"
+          echo "Env:    ${{ vars.LAB_ENV }}"
+
+      - name: Write evidence report
+        run: |
+          mkdir -p out
+          echo '{ "check": "readme-headings", "result": "${{ steps.check.outputs.result }}", "commit": "${{ github.sha }}" }' > out/report.json
+
+      - name: Upload evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-report
+          path: out/report.json
+          retention-days: 7
+
+  pr-comment:
+    needs: test
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Post the result on the PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: "CI result: ${{ needs.test.outputs.result }}"
+            });
