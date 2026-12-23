@@ -13,3 +13,9 @@ This lab has four main workflows:
 - If **multi-agent-orchestration** output is unclear, inspect the `spec`, `risk`, and merged `plan` artifacts from the Actions tab.
 - For **agent-plan-apply**, low-risk plans apply automatically; other risk levels require production approval.
 - If **Security Validation** fails, after a successful CI run inspect the reported secret-like string and remove or safely handle any real secret.
+
+
+## Security
+- **Push protection** blocks pushes that contain recognised secrets.
+- **Dependabot alerts** warn when a dependency has a known vulnerability.
+- **CodeQL** scans the code and workflows for security issues.
